@@ -107,6 +107,7 @@ These commands affect the local VDO.Ninja instance that has the API key enabled.
 | `togglehand` | N/A | Toggle raised hand status |
 | `raisehand` | N/A | Alias of `togglehand` |
 | `togglescreenshare` | N/A | Toggle screen sharing |
+| `screenshare` | `auto`, `1`, `2`, or `3` | Request a local publisher toggle by mode. Acknowledgement is not capture status. |
 | `forceKeyframe` | N/A | Force video keyframes ("rainbow puke fix") |
 | `getDetails` | N/A | Get detailed state information. Remote guest entries include `streamID` and, on current VDO.Ninja, live peer `UUID` for stable current-session targeting. |
 | `requestStats` | N/A | Get detailed live stats for the current page, including peer stats |
@@ -119,6 +120,28 @@ These commands affect the local VDO.Ninja instance that has the API key enabled.
 | `videoConstraint` | Constraint name in `value`, actual value in `value2` | Set a local camera constraint (WebSocket/POST) |
 
 Commands that rely on `value2`, such as `videoConstraint` or absolute PTZ positioning, should use WebSocket or HTTP POST instead of simple GET.
+
+#### Screen sharing: request vs. active state
+
+The newer local `screenshare` command is available in [VDO.Ninja develop at `33c7a5b`](https://github.com/steveseguin/vdo.ninja/blob/33c7a5b0de019c6cba26edfe2552fd005cc15f39/lib.js#L74741-L74814). Check the version running on the publisher page before using it. The existing `togglescreenshare` action is unchanged.
+
+On a compatible publisher, send the following as **Custom JSON (advanced)** in the sandbox’s WebSocket section, or as the HTTP POST body:
+
+```json
+{"action":"screenshare","value":"auto"}
+```
+
+- `auto` (also the default if omitted) follows the publisher’s UI mode. Use `1` to replace the primary video, `2` to use a separate publisher iframe, or `3` to use the secondary feed. Explicit mode `2` can be rejected in a queue instead of switching to the primary feed.
+- A Boolean command result of `true` means the toggle request was accepted. It can arrive before the publisher confirms or chooses what to share. A `false` result means the command declined the request; it does not tell you whether a share was already active.
+- Do not blindly retry if the state is unchanged or the response is lost. This is a toggle, so a retry can stop a share that has started in the meantime.
+
+For a status indicator, send a separate request:
+
+```json
+{"action":"getDetails"}
+```
+
+Read `screenShareActive` from the **local publisher’s stream entry** in the returned details, not from a guest row. Treat an omitted field, missing entry, or non-Boolean value as **unknown**, not inactive. This is aggregate local state, not the selected share mode or proof of video delivery to viewers.
 
 ### Layout Control Commands
 
